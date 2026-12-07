@@ -316,7 +316,10 @@ function parseGoMod(content: string): Partial<TechStackInfo> {
   // being read line by line.
   let block: "require" | "skip" | null = null;
   for (const line of content.split("\n")) {
-    const fields = tokens(line);
+    // `require(module v1)` with no space before the parenthesis: the tokenizer splits on
+    // whitespace, so the keyword and the first field arrive as one token, the block never
+    // opens, and the entry stays unread. Separate them before the line is read.
+    const fields = tokens(line.replace(/^(\s*)(require|exclude|replace|retract)\(/, "$1$2 ("));
     const head = fields[0] ?? "";
     const last = fields[fields.length - 1];
 
@@ -327,7 +330,7 @@ function parseGoMod(content: string): Partial<TechStackInfo> {
     // block can also close on the line that opens it: `require ( github.com/a/b v1 )`.
     // Left open, that line swallowed everything after it — the `go` directive and the
     // lone requires below — as if it were block content.
-    const opens = head !== directive || fields[1] === "(";
+    const opens = head !== directive || (fields[1] ?? "").startsWith("(");
     const closesHere = last?.endsWith(")") ?? false;
 
     if (block === "skip") {

@@ -986,3 +986,31 @@ require github.com/labstack/echo/v4 v4.11.0
     { name: "github.com/labstack/echo/v4", version: "v4.11.0" },
   ]);
 });
+
+test("should read a require block whose parenthesis touches the keyword", () => {
+  // `require(module v1)` without the space: the tokenizer splits on whitespace, so the
+  // keyword and the first field arrived as one token, `directive` was never `require`,
+  // and the entry was skipped while the block state stayed closed.
+  const files: ProcessedFile[] = [
+    {
+      path: "go.mod",
+      content: `module example.com/app
+
+go 1.22
+
+require(github.com/gin-gonic/gin v1.9.1)
+require (
+  github.com/labstack/echo/v4 v4.11.0
+)
+`,
+    },
+  ];
+
+  const result = detectTechStack(files);
+
+  expect(result[0].dependencies).toEqual([
+    { name: "github.com/gin-gonic/gin", version: "v1.9.1" },
+    { name: "github.com/labstack/echo/v4", version: "v4.11.0" },
+  ]);
+  expect(result[0].frameworks).toEqual(expect.arrayContaining(["Gin", "Echo"]));
+});
