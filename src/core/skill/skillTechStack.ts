@@ -349,12 +349,21 @@ function parseGoMod(content: string): Partial<TechStackInfo> {
         block = null;
         continue;
       }
-      if (closesHere) {
+      // A directive on its own line means this require block was never closed — go.mod
+      // allows no nesting — so reading on would record `go 1.22` as dependency `go` and
+      // a following `require` as dependency `require`. Reset the block and let the line
+      // be read as the directive it is below.
+      if (GO_DIRECTIVES.has(directive)) {
+        block = null;
+      } else if (closesHere) {
         fields[fields.length - 1] = last.slice(0, -1);
         block = null;
+        if (fields.length >= 2 && fields[1]) add(fields[0], fields[1]);
+        continue;
+      } else {
+        if (fields.length >= 2 && fields[1]) add(fields[0], fields[1]);
+        continue;
       }
-      if (fields.length >= 2 && fields[1]) add(fields[0], fields[1]);
-      continue;
     }
 
     if (directive === "require") {

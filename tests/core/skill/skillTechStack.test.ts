@@ -1014,3 +1014,31 @@ require (
   ]);
   expect(result[0].frameworks).toEqual(expect.arrayContaining(["Gin", "Echo"]));
 });
+
+test("should stop an unclosed require block at the next directive in go.mod", () => {
+  // A `require (` block whose closing parenthesis is missing never closes. Without a
+  // recovery the `go` directive and the lone require below it were read as block entries:
+  // `go` became a dependency named `go` and `require` a dependency named `require`, so
+  // echo went missing from both dependencies and frameworks.
+  const files: ProcessedFile[] = [
+    {
+      path: "go.mod",
+      content: `module example.com/app
+
+go 1.22
+
+require (
+  github.com/gin-gonic/gin v1.9.1
+require github.com/labstack/echo/v4 v4.11.0
+`,
+    },
+  ];
+
+  const result = detectTechStack(files);
+
+  expect(result[0].dependencies).toEqual([
+    { name: "github.com/gin-gonic/gin", version: "v1.9.1" },
+    { name: "github.com/labstack/echo/v4", version: "v4.11.0" },
+  ]);
+  expect(result[0].frameworks).toEqual(expect.arrayContaining(["Gin", "Echo"]));
+});
