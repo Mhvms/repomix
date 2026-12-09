@@ -353,7 +353,13 @@ function parseGoMod(content: string): Partial<TechStackInfo> {
       // allows no nesting — so reading on would record `go 1.22` as dependency `go` and
       // a following `require` as dependency `require`. Reset the block and let the line
       // be read as the directive it is below.
-      if (GO_DIRECTIVES.has(directive)) {
+      // A module path is free to equal a directive keyword, and `replace tool => ./local`
+      // makes that real, so a name followed by a version stays an entry: directive
+      // recovery only covers the forms that carry a directive value instead (`go 1.22`,
+      // a lone `require`, `tool <package path>`) and would otherwise lose the block's
+      // remaining dependencies as well.
+      const isEntry = fields.length >= 2 && /^v\d/.test(unquote(fields[1]));
+      if (GO_DIRECTIVES.has(directive) && !isEntry) {
         block = null;
       } else if (closesHere) {
         fields[fields.length - 1] = last.slice(0, -1);

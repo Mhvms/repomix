@@ -1042,3 +1042,33 @@ require github.com/labstack/echo/v4 v4.11.0
   ]);
   expect(result[0].frameworks).toEqual(expect.arrayContaining(["Gin", "Echo"]));
 });
+
+test("should keep a dependency whose name matches a go.mod directive keyword", () => {
+  // A module replaced locally can carry the name of a directive — `replace tool => ./local`
+  // makes `tool` a real one. Directive recovery used to look at the first token only, so
+  // this entry ended the block: `tool` itself and, because the closing parenthesis was
+  // then read as block content, `gin` disappeared from both dependencies and frameworks.
+  const files: ProcessedFile[] = [
+    {
+      path: "go.mod",
+      content: `module example.com/app
+
+go 1.22
+
+require (
+  tool v0.0.0
+  github.com/gin-gonic/gin v1.9.1
+)
+replace tool => ./local
+`,
+    },
+  ];
+
+  const result = detectTechStack(files);
+
+  expect(result[0].dependencies).toEqual([
+    { name: "tool", version: "v0.0.0" },
+    { name: "github.com/gin-gonic/gin", version: "v1.9.1" },
+  ]);
+  expect(result[0].frameworks).toEqual(expect.arrayContaining(["Gin"]));
+});
